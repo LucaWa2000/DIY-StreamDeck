@@ -1,0 +1,16 @@
+name: Idee oder Wunsch
+description: Eine neue Aktion, ein Symbol oder eine andere Verbesserung vorschlagen
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idee
+    attributes:
+      label: Was soll möglich sein?
+      description: Beschreibe, was du erreichen möchtest, nicht nur die Lösung.
+    validations:
+      required: true
+  - type: textarea
+    id: beispiel
+    attributes:
+      label: Beispiel aus deinem Alltag
+      description: Wann würdest du das benutzen?

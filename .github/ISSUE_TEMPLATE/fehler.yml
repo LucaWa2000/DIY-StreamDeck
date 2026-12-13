@@ -1,0 +1,49 @@
+name: Fehler melden
+description: Etwas funktioniert nicht wie beschrieben
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke für deine Meldung. Schau bitte vorher kurz in die **Fehlersuche** in der README. Je genauer die Angaben, desto schneller lässt sich der Fehler finden.
+  - type: dropdown
+    id: bereich
+    attributes:
+      label: Wo tritt das Problem auf?
+      options:
+        - Windows-Programm (EXE)
+        - Firmware / Display
+        - 3D-Druckteile (Passform)
+        - Anleitung
+        - Weiß ich nicht
+    validations:
+      required: true
+  - type: textarea
+    id: was
+    attributes:
+      label: Was passiert, und was hast du erwartet?
+      description: Beschreibe Schritt für Schritt, was du getan hast.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Programmversion
+      description: Die Nummer der heruntergeladenen Version unter Releases, z. B. v1.0.0.
+      placeholder: v1.0.0
+  - type: input
+    id: windows
+    attributes:
+      label: Windows-Version
+      placeholder: Windows 11
+  - type: textarea
+    id: firmware
+    attributes:
+      label: Einstellungen in der Arduino IDE
+      description: Nur bei Firmware-Problemen. Board, USB Mode, PSRAM und Partition Scheme.
+  - type: textarea
+    id: protokoll
+    attributes:
+      label: Protokoll
+      description: Inhalt von `%APPDATA%\DIYStreamDeck\protokoll.log`. Bitte prüfe vorher, dass nichts Privates darin steht.
+      render: text

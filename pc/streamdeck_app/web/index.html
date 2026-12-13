@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DIY Stream Deck</title>
+<style>
+  :root { --grund:#101216; --flaeche:#1a1d24; --linie:#2d313c; --text:#eef0f4; --leise:#9aa1b0; --akzent:#ee7a28; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--grund); color:var(--text); font:15px/1.45 "Segoe UI", system-ui, sans-serif; }
+  header { display:flex; align-items:center; gap:14px; flex-wrap:wrap; padding:14px 20px; border-bottom:1px solid var(--linie); }
+  h1 { font-size:19px; margin:0; flex:1; }
+  #status { padding:4px 12px; border-radius:99px; background:#4a2a1a; color:#ffc39a; font-size:13px; }
+  #status.ok { background:#123d27; color:#9df0bf; }
+  main { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:20px; padding:20px; align-items:start; }
+  @media (max-width:860px) { main { grid-template-columns:1fr; } }
+  #deck { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; background:#000; padding:14px; border-radius:16px; border:6px solid var(--akzent); }
+  .kachel { aspect-ratio:1; border:3px solid transparent; border-radius:16px; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:2px; font:600 13px Consolas, monospace; overflow:hidden; }
+  .kachel:focus-visible, .kachel.gewaehlt { outline:3px solid #fff; outline-offset:2px; }
+  .symbol { display:block; width:62%; aspect-ratio:80/72; background:currentColor; -webkit-mask:var(--bild) center/contain no-repeat; mask:var(--bild) center/contain no-repeat; }
+  .kachel span.name { white-space:pre; }
+  aside, #unten { background:var(--flaeche); border:1px solid var(--linie); border-radius:14px; padding:16px; }
+  aside h2 { margin:0 0 6px; font-size:16px; }
+  label { display:block; margin:12px 0 4px; color:var(--leise); font-size:13px; }
+  input[type=text], select { width:100%; background:#0d0f13; color:var(--text); border:1px solid var(--linie); border-radius:8px; padding:8px 10px; font:inherit; }
+  input[type=color] { width:100%; height:38px; background:#0d0f13; border:1px solid var(--linie); border-radius:8px; }
+  button { background:#2b303b; color:var(--text); border:1px solid #3c4250; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  button:hover { background:#353b48; }
+  button.haupt { background:var(--akzent); border-color:var(--akzent); color:#1b0d02; font-weight:600; }
+  button:disabled { opacity:.45; cursor:default; }
+  .reihe { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .hinweis { color:var(--leise); font-size:12.5px; margin:6px 0 0; }
+  #unten { margin:0 20px 20px; display:flex; flex-wrap:wrap; gap:14px 24px; align-items:center; }
+  #unten label { margin:0; display:flex; gap:8px; align-items:center; }
+  #unten select { width:auto; max-width:260px; }
+  #meldung { padding:0 20px 14px; min-height:24px; color:var(--leise); }
+  #meldung.fehler { color:#ff9d9d; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>DIY Stream Deck</h1>
+  <span id="status">Verbinde …</span>
+  <button id="speichern" class="haupt" disabled>Speichern &amp; ans Deck senden</button>
+</header>
+<main>
+  <section>
+    <div id="deck" aria-label="Die 15 Kacheln"></div>
+    <p class="hinweis">Kachel anklicken, rechts ändern, dann speichern.</p>
+  </section>
+  <aside id="editor" hidden>
+    <h2 id="titel">Kachel</h2>
+    <label for="text">Beschriftung (höchstens 12 Zeichen)</label>
+    <input type="text" id="text" maxlength="12" autocomplete="off">
+    <label for="farbe">Farbe</label>
+    <input type="color" id="farbe">
+    <label for="symbol">Symbol</label>
+    <select id="symbol"></select>
+    <label for="aktion">Was soll beim Drücken passieren?</label>
+    <select id="aktion"></select>
+    <div id="wertfeld">
+      <label for="wert" id="wertname">Wert</label>
+      <input type="text" id="wert" autocomplete="off" spellcheck="false">
+      <select id="medien" aria-label="Medientaste"></select>
+      <p class="hinweis" id="werthinweis"></p>
+      <button id="durchsuchen">Durchsuchen …</button>
+    </div>
+    <p class="reihe"><button id="testen">Aktion testen</button></p>
+  </aside>
+</main>
+<div id="meldung" role="status"></div>
+<div id="unten">
+  <label>Anschluss <select id="port"></select></label>
+  <label><input type="checkbox" id="autostart"> Mit Windows starten</label>
+  <span style="flex:1"></span>
+  <button id="beenden">Programm beenden</button>
+</div>
+<script>
+"use strict";
+const SYMBOLBILDER = {"globus": "iVBORw0KGgoAAAANSUhEUgAAAFAAAABICAYAAABhlHJbAAABmElEQVR42u2caxKFIAiFO4773/K5K6ibpsjj+LfJ5BsQQhAkL4350YRAAAVQAAVQQwAPje5sPSMxFQRwDNi/d1EJIDfOicwAafgNZALIiX2NE8/NQXYH4GYFfAtzK8h+CN5qYd7A5A6ILQG8kfkZASAfBLPykE/fomeAdBb0bofYNsODgz+GuzUsgYhFGenIaW2c1sDoZwJUNuaKm87KciJFaeAVL53FzeGK9fxTfyrNizeL5n2/AmRweHfrpvbAAF44ey0IrTUQwYFBgbTOhesAZDLz/eyNpYEy4diVCdYhDaWBMmENARTAPE4Exg4D3hyUNFAmHAsgihwqQRooE64DUJUJxTLQS+WTCR8y4Sze+HOCuGVONVms92t9IKvufdoDnYQxqKx90kAngXTpyoS+cBGr83fe5zOpD6QDT82dydkWrbHFW+NPM+4O4mGtW75ntwwNfycbHftm78YXQsJ5X/LRhmsMNESPCkkPYRaMb29jtCp8b5dOwAAkKlx7sgMkKl68A91cFNj8dKwpgAIogEIggEfHD4JkWqE41DTIAAAAAElFTkSuQmCC", "video": "iVBORw0KGgoAAAANSUhEUgAAAFAAAABICAYAAABhlHJbAAAAyUlEQVR42u3aOw6EMAwFwDjK/a9suq2XJclGZl6NnmCwCz6RmU1+T0cAECBAgAIQIECAcj/jxrHfPrJEkb6jJzCr9M0GjMkXe3rf9gnMan0D3LO+vmF9s2jflhXO6n194fRl4b7lE5hv6Rvg/j+BMfnkTu9bssKvm7zP3fFVztsYgAABCsBW5410lYQJtMIAAQpAgAABCkCAAAEKQIAAAQpAgAABCkCAAAEKQIAAAQIUgAABApS29g/VwGUCAQIEKAABAgQoAKfkAilrK381C5NdAAAAAElFTkSuQmCC", "musik": "iVBORw0KGgoAAAANSUhEUgAAAFAAAABICAYAAABhlHJbAAABFElEQVR42u3bQRKCMAwF0H7G+1857tw5g4qE0vf3sHgTTNvUVNWQ77MhAAgQIEABCHDOPBC88m5BHID7sVTgP5DuDlh+Ay+ONAtg6cILgFkHAgQIUAACBDhH4jRmP0w5TPiwehwmnAg1O2CGvfDcULowQIAABSBAgAAFIEBbuXGhEWoA/jZ7LoCNQ/sNHsDW6yK68EW7cDUcmtYdAGuVW1lHf8LVDFNd793c8+utwLIXljZA/9RWgX2AbV1PBY6pbjTEJ6wC26owmogKbKvCrLyMyZnPb7N1vQ/ekxOeuf1QKVeeyuXghW9mvPmqCzcDZtW70UdWYFbFO7KJ5IvDgAxTufO73ipjzVsh6cIAAQIUgH/JE0HYIr8mUKpmAAAAAElFTkSuQmCC", "chat": "iVBORw0KGgoAAAANSUhEUgAAAFAAAABICAYAAABhlHJbAAABH0lEQVR42u2bURKFIAwDCcP9r5x3hadVS+nmV3FkJ1CIKNsD3dcEAQABCEAAIgACEIAARNe1HnpO1e2MsgFW3wc6CnI1BfcYyAm8WN8m8GJ9nMCL9ZVlzEfrwI6pq3HgJg7snPkbB7IXBiAAEQABOA7PA8efWZsLtU91oEYswMxunwpQxa+nAlRxh1JEqMIABCBKBOjgfdntt3Cgi1/fYgi7uEO32Mq5eHuKCAABCEAEwHyAasxHOHCTISzchwPTi4hwX9yBAl58CAt48TBBhx19U1YaI360eedFnN2xccDRjtFhfp3AOwOgOJ313AkqHNhpPTmBV6sKi0T6/vwnIn2c9/kQFnkg8D4D6I7h68J1+zhQfBNBAAQgAAGILugH5lwwsAyu0cgAAAAASUVORK5CYII=", "spiel": "iVBORw0KGgoAAAANSUhEUgAAAFAAAABICAYAAABhlHJbAAABJElEQVR42u3aiw3DIAyEYS5i/5WvGzSIVwz+PUDVfCLhsJHtQvXXAwGAAAIIIAUggAACSAEIIIAAUgACCCCAVFvVyb93SntbkQBPnAl4FmZNBvfvObTzG3jjJMq7AG8e43k1YIYZqFcBZhogezZgxum7ZwFmvrrg3UG6Jaw6WID2yqPcTatPnacScxZ+RxLNhBKvG8O9twYLVmD5vhujcv7uTEN1ME0YwH5ER+pIl+Ah2bzCc0MygCtD8tczEWXIl+TAhYCC592CFcgrvC4kzwBU5pDcYlCjzVnLYYP+Z+c9kgszZvM3UOCNbyICb3wXFnjjMUbgjedAgTceY3RJc0CRZiJc8Y3yxzgLA0gBCCCAAFIAAggggBSAAAIIIAUggABeVj/MhyuhSvfMQgAAAABJRU5ErkJggg==", "ordner": "iVBORw0KGgoAAAANSUhEUgAAAFAAAABICAYAAABhlHJbAAAAuUlEQVR42u3bQRaDIAxAQeLz/leOZ9AICM5fu+k0iPXRyMym5x0IAAIECFAAAQIEKIAAV+u8eX3vH86x8wSOeOuQuwKO/GDpHmgTEUCAAD0HTmzmThwmcOCXB7CICLCICNAuDBAgQHV/kA5UJhDgykv4r4cIwwRawgABCiBAgAAFECBAgAIIECBAAQQIEKAAAgQIEKAAfh/wj6ez4u0JDHj1JRzwWvmfSg5b2kQAAgQogAABAgSIoNYF3i8NmAEi0DIAAAAASUVORK5CYII=", "foto": "iVBORw0KGgoAAAANSUhEUgAAAFAAAABICAYAAABhlHJbAAABR0lEQVR42u2aWw7CMAwEvVHvf+XlBkAJ4EfG/1WVkZ2115HtID6PBQIAAhCAACQACEAAApC4H1fCP389+ogMpIQBSAAQgACkjclrRbLaJP0a4HT72ndBLuDtnXUBb+/MiMgfVPjktZ3JwIFuzG47YQDu9WCqBPNqBO7Ztz51lFM0NFGrAFQ0dqKzASoG2PlZABWDdiJXYXjeVGqf2gc6vuiWTCphvQHONyC7Qikzyg0B6GjqjK8hypv239V8h5GehdyBAAQgAAEYrS0tnQAwSyl9SgmrY/ZxBzYD+M7wf8euUoVr4yq80nTFks0G6PhsfVlWtNZAZfQJIuIp7dJq7MKU6DVXcysr3dK6Oj6r5W3Maxi8zursMn/7DlScG2IWLqLCIvv2M1DA2xcRDX+5r3+p8MnCgogAEIAAJAAIQAACkAAgAJPjAT36MqsKTRnHAAAAAElFTkSuQmCC", "mikro": "iVBORw0KGgoAAAANSUhEUgAAAFAAAABICAYAAABhlHJbAAABJklEQVR42u3c2w7CIBRE0Q7h/395fDcxBtJyLt3n1UjqYgpUQdm+qP0aEAAIIIAAUrs1k17Xr6WBANyD+35dAK7BpYUcBfHuem8LQCdpg1n4jYBO2hYJfAOgi7RJAgEEEEAKQAABBJACEEAAAaQABBBAACkAr4S/Czv5ToJHro8EAggggABS5QBVpE0S2BlQ1dN3AjDLKR5XTqAfTo4iO3EkSICq4mXaI63FD6yOk8gdadCfdrSA5xOdoAdOazpBeo5dwwhYnrgLXrcdqiHLphG4SHYAniotY7Kda1PFdeCp8TBs4pqHet6B45Y6PImo023L11lFAdUtfREJVLfOmonHJVc48s8YCCCAAAJIlZiFI/5ggicRbmEAKQCbTCIigRSAACarD1DGLZ950PfkAAAAAElFTkSuQmCC", "tonaus": "iVBORw0KGgoAAAANSUhEUgAAAFAAAABICAYAAABhlHJbAAABQUlEQVR42u3aUbLDIAiFYQ+T/W/53C2kxqsIP6+dOu0XjArK9iDmIyAAEEAAASQABBBAAImagAawKF52QDOFi+ONMcYDXJ0MNKtwM7wsgGYf2BTvNKA5iTTHOwVYqov1AHcHoDeOq53jRcHM887vRdFp612/8yn8DvPL6Wwq0vM47l7S/5JhXjF+hQzUyXGrTGH9mIVe9VAqvQPfInplRldbRPRx0RCrME2lY4uKAJzHEBk4jyKm8LdTBke5k8WEAG+kLmexjSmWfVqdhdEQbyliNM28ZYjReNFYMm40wNM/FGPHTE9EF/aB9eLztBtpcZS7F7FUMUGVy1nPxj/lCx5O6oq0ErwXSxzlBCCIKTbSAhDEFEc5AdgYMRpcEmpVkb5urxjNrqy16okIwAaI0fgGKm1NAAEkAAQQQAABJKbjD7BNOJysQ4pqAAAAAElFTkSuQmCC", "schloss": "iVBORw0KGgoAAAANSUhEUgAAAFAAAABICAYAAABhlHJbAAABLklEQVR42u3bWw7DIAxEUQ/q/rc8XUGlECjYcP0duc2RQxwesh3E+2gQAAgggAASAAJYMz4J/9OTxlQA9qP9ul43A3piDt02Bjp5vrQV6AW5dWoF+rDfWVqBPTelCXm8ohKztTHquMY3NdJ+gKIX2Nr9KLckeP+sWp/8KadkedIBeuFNa0cVMplQFFDF8m4BzLbc51MqUMXzMwYCCCCABIAAAgggASCAAAZbO14s9kSSCQVlAKy8yXp4HbldjDflPhgDN75ETjsfYSqQNgZA+sDIvU/GVODYwpAAHF9VE4DjOAKQtzABIIAAVpxTTF+BrjSJ0YrNjPAlwhhIAAgggMF84EknLqlAAAEEMAod8ItE50uowM2PsG6uvlltjApv9VCmPlA8wgSAAAJ4V3wB6W8souGXKW4AAAAASUVORK5CYII=", "vorher": "iVBORw0KGgoAAAANSUhEUgAAAFAAAABICAYAAABhlHJbAAABK0lEQVR42u3cUQ4CIQyEYdt4/yvXG5jgSukM/zyb1P3SZBGKUVUv8nsSAgABBBBAAiCAAAJIAAQQQADJSt4Ln/22bRNN37caai3VUOrAmlgjwXtWI8F7VuMNnOdbuFRqJHhegKVWI8HzACzVGgle30854AZ1YJnUOAJog3cC0AqvG9AOrxPQEq8L0BZv9zLGGm53B16BtwvwGrwdgFfh/RuwOBd+lgBQAzHcJxOuQkzhBwz32ZhoeMg4DZkmnRLu01m2iJ3bWZaI3RuqdogntvStEE8dKtkgnjwXtljmTDhYl+7GKaMdsoiThoskEaeNt8khThywlEKcOuIrgzh5Sl9imaNwzWF0N6pctBmLqHTVayRi8NdPXHcFEEAACYAAAgggARBAAAEkK/kAMwU0lyhaURIAAAAASUVORK5CYII=", "play": "iVBORw0KGgoAAAANSUhEUgAAAFAAAABICAYAAABhlHJbAAABGUlEQVR42u3cQQ7CMAxEUTvi/lc2O5ZFbd10bP/ZV4jHWISk1CPCyPUsCAAEEEAACYAAAgggARBAAAEkZ/K5cE2YmQu+l6NtJU+8JqWB8efFGeGETx1A2rj3SyQApI0yy5gAEESJhXT7kV4Ci1wAJ7dxif3kAnBaG5fwBgCAE9q4imxHAdi1jao70gHgEET1MxH5ka5yqBQANm1jxWPNAPBevPq5MHAFG+jW6M4E4Io00K3pvTHACTewFJ4aYDk8lREuCafSwNJ4bzawPNybDWyDt7uBreB2N7Al3o4GtoXb0cD2eE81cATcUw0chZcNOA4va4RHwmU1cDTenQaOh/tB8Ogn/u4KIIAAEgABBBBAAiCAAAJIzuQLt+YpldjlTOAAAAAASUVORK5CYII=", "weiter": "iVBORw0KGgoAAAANSUhEUgAAAFAAAABICAYAAABhlHJbAAABK0lEQVR42u3cwQ6EMAhF0UL8/19mVi5nobalPO7bG+wJzlSaaBExyPs4BAACCCCABEAAAQSQAAgggACSJ7leXBNjDFt8Xztq3HX+xVZ2YCQvTuIRBnHCb2B7RJ+0wNiAGOr/wi270QsuMNT3ga0QvfACQ/1NpAWiCyww1N+Fpbc5O4cJkt24exojh5gxzpJCzJoHyiBmDlQlELMn0uURTxjpl97mnHQmUrIbTztUKod44qlcKcTOx5oB4LeYKqBVquHg6QBaxRoXcLU70KrXcPBqAppIjRRAGbwMQCm83YByeLu2MZJwuzpQGm81oDzeSsAWeKsA2+CtAGyFNxuwHd6sbUxLuFkd2BrvK2B7vC+A4N03yaefONYEEEAACYAAAgggARBAAAEkT/ID7hs6i/rfdREAAAAASUVORK5CYII=", "leiser": "iVBORw0KGgoAAAANSUhEUgAAAFAAAABICAYAAABhlHJbAAAA1klEQVR42u3ZiQ0DMQgEQLDcf8ukhiTS2QezJYzwA2RVhfyehQAgQIAABSBAgAClJ2ABbIp3O2A5ws3xIiI2uD4VWF7hYXi3AJZ/4FC804ClExmOdwqw1RZrg3tHBZZpDLwjgO239huGiTRAgAAFIECtXDSc7KQKdIQBAhSAXuF/X0sV6AgDFIAAAU7+xqSF0rMVmAAhXnEHJkCIV7zC2RFyTWr8O/0DEyDEKzqRBDgccU2fKHcaJiTAgX/FZUnUdx6YAAcgLjtfI32AAAEKQIAAAcr3+QC2yhacAyJAagAAAABJRU5ErkJggg==", "lauter": "iVBORw0KGgoAAAANSUhEUgAAAFAAAABICAYAAABhlHJbAAAA6UlEQVR42u3aWwrEMAgF0Bi6/y07KxgG5lWj5/4XysE0xjQyc8n72QgAAgQIUAACBAhQegImwKZ41QHTEm6Ot9ZaF7g+FZh24WF4VQBTHzgU727AdBIZjncXYKtbrAvcGRWYpjHwblnCVfCevUf8E9AvDCbSAAECFIAAjfTL9JuvngsVaAkDBCgA7cIf7pY/m8aoQIAAAQIUgCe0MeE27r99YBRCjFOXcCzfQIgVNpEA+B3EAKgaS/SBARBiiZNIAByOuLufFCYNEwLgwF5xH3pJBLAL4j78uhLg6YhG+gABAgQoAAECnJkHpSkan+FXLlUAAAAASUVORK5CYII=", "stern": "iVBORw0KGgoAAAANSUhEUgAAAFAAAABICAYAAABhlHJbAAABOUlEQVR42u2aUQ6FMAgEu433v/K+Kzy1WKDDtwlm3KWAle1BPI8JAgACEIAAJDoDNABR4Hb1GYAokKgG0BUOExQIQADe6f0MQBTIZJIdoFEgFk6vPgMQBRLZAHoUPGxQIAAB+MaO2218NWiI/82jDAAr3wO5++6KsLDGGaHIGijgva+BamDpJcKYO5J2gbeqjdGp8Fa2MRUtrYyNtE6CFzWJ6BR4kZNIRkur4iyszvC+WiaoK7zoZcJuS6vjOkvN8rBQrQbQzfKgQAACEIBZfwcYBaJAAFa/82cUmHw9dhUBJy6Zr1GdTgTom+C04JnP6uAsXOtEDXwPYnttnJvtq48+grspUKPJj6zZsK9T1xqoDblKTyJOcGIqug5eo/8YFqrGedAMK9ZZg30gAAkAAhCAACQACMAc8QP7oiuys9b8SAAAAABJRU5ErkJggg=="};
+const SYMBOLNAMEN = {globus:"Globus", video:"Filmklappe", musik:"Noten", chat:"Sprechblase", spiel:"Gamepad", ordner:"Ordner", foto:"Kamera", mikro:"Mikrofon", tonaus:"Ton aus", schloss:"Schloss", vorher:"Zurück", play:"Play/Pause", weiter:"Vor", leiser:"Leiser", lauter:"Lauter", stern:"Stern", keins:"Kein Symbol"};
+const AKTIONEN = {link:"Webseite oder App-Link öffnen", programm:"Programm oder Datei öffnen", tasten:"Tastenkombination drücken", medien:"Medientaste", mikro:"Mikrofon stumm/an", sperren:"PC sperren", nichts:"Nichts"};
+const MEDIEN = {play_pause:"Play/Pause", weiter:"Nächster Titel", vorher:"Vorheriger Titel", lauter:"Lauter", leiser:"Leiser", stumm:"Ton aus/an"};
+const WERTE = {
+  link:["Link", "z. B. https://www.twitch.tv oder spotify:"],
+  programm:["Pfad", "Datei, Verknüpfung oder Ordner, z. B. C:\\Windows\\notepad.exe"],
+  tasten:["Tasten", "Mit + verbinden, z. B. strg+shift+esc oder win+d. Erlaubt: Buchstaben, Ziffern, F1–F24 und Sondertasten wie enter, esc, tab."],
+  medien:["Medientaste", ""]
+};
+const token = location.hash.slice(1);
+const $ = id => document.getElementById(id);
+let einstellungen = null, gewaehlt = 0, geaendert = false, letzteMeldung = 0, beendet = false;
+
+async function api(pfad, daten) {
+  const opt = {headers: {"X-Token": token}};
+  if (daten !== undefined) { opt.method = "POST"; opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(daten); }
+  const antwort = await fetch(pfad, opt);
+  const inhalt = await antwort.json();
+  if (!antwort.ok) throw new Error(inhalt.fehler || "Fehler " + antwort.status);
+  return inhalt;
+}
+function melden(text, fehler) { $("meldung").textContent = text; $("meldung").className = fehler ? "fehler" : ""; }
+function optionen(feld, liste) { feld.replaceChildren(...Object.entries(liste).map(([w, n]) => new Option(n, w))); }
+function merken() { geaendert = true; $("speichern").disabled = false; }
+
+function deckZeichnen() {
+  $("deck").replaceChildren(...einstellungen.kacheln.map((k, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "kachel" + (i === gewaehlt ? " gewaehlt" : "");
+    const [r, g, bl] = [1, 3, 5].map(p => parseInt(k.farbe.slice(p, p + 2), 16));
+    b.style.background = k.farbe;
+    b.style.color = (299 * r + 587 * g + 114 * bl) / 1000 > 160 ? "#000" : "#fff";
+    if (SYMBOLBILDER[k.symbol]) {
+      const s = document.createElement("i");
+      s.className = "symbol";
+      s.style.setProperty("--bild", `url(data:image/png;base64,${SYMBOLBILDER[k.symbol]})`);
+      b.append(s);
+    }
+    const n = document.createElement("span");
+    n.className = "name"; n.textContent = k.text;
+    b.append(n);
+    b.setAttribute("aria-label", `Kachel ${i + 1}: ${k.text}`);
+    b.onclick = () => { gewaehlt = i; deckZeichnen(); editorFuellen(); };
+    return b;
+  }));
+}
+function wertAnzeigen() {
+  const a = $("aktion").value;
+  $("wertfeld").hidden = !WERTE[a];
+  if (!WERTE[a]) return;
+  $("wertname").textContent = WERTE[a][0];
+  $("werthinweis").textContent = WERTE[a][1];
+  $("wert").hidden = a === "medien";
+  $("medien").hidden = a !== "medien";
+  $("durchsuchen").hidden = a !== "programm";
+}
+function editorFuellen() {
+  const k = einstellungen.kacheln[gewaehlt];
+  $("editor").hidden = false;
+  $("titel").textContent = `Kachel ${gewaehlt + 1} (Reihe ${Math.floor(gewaehlt / 5) + 1}, Platz ${gewaehlt % 5 + 1})`;
+  $("text").value = k.text; $("farbe").value = k.farbe; $("symbol").value = k.symbol; $("aktion").value = k.aktion;
+  $("wert").value = k.aktion === "medien" ? "" : k.wert;
+  $("medien").value = k.aktion === "medien" ? k.wert : "play_pause";
+  wertAnzeigen();
+}
+for (const feld of ["text", "farbe", "symbol", "wert", "medien"]) {
+  $(feld).addEventListener("input", () => {
+    const k = einstellungen.kacheln[gewaehlt];
+    if (feld === "medien" || feld === "wert") k.wert = $(feld).value; else k[feld] = $(feld).value;
+    merken(); deckZeichnen();
+  });
+}
+$("aktion").addEventListener("change", () => {
+  const k = einstellungen.kacheln[gewaehlt];
+  k.aktion = $("aktion").value;
+  k.wert = k.aktion === "medien" ? "play_pause" : "";
+  merken(); editorFuellen();
+});
+
+async function speichern() {
+  try {
+    const antwort = await api("/api/speichern", {einstellungen});
+    einstellungen = antwort.einstellungen;
+    geaendert = false; $("speichern").disabled = true;
+    deckZeichnen(); editorFuellen();
+    melden($("status").classList.contains("ok") ? "Gespeichert und ans Deck gesendet." : "Gespeichert. Das Deck bekommt die Belegung, sobald es verbunden ist.");
+  } catch (e) { melden(e.message, true); }
+}
+$("speichern").onclick = speichern;
+$("testen").onclick = async () => {
+  try { const r = await api("/api/testen", {kachel: einstellungen.kacheln[gewaehlt]}); melden(r.meldung, !r.ok); }
+  catch (e) { melden(e.message, true); }
+};
+$("durchsuchen").onclick = async () => {
+  const nummer = gewaehlt;
+  melden("Der Dateidialog öffnet sich. Eventuell liegt er hinter diesem Fenster.");
+  try {
+    const r = await api("/api/durchsuchen", {});
+    if (r.pfad && einstellungen.kacheln[nummer].aktion === "programm") { einstellungen.kacheln[nummer].wert = r.pfad; merken(); editorFuellen(); }
+    melden("");
+  } catch (e) { melden(e.message, true); }
+};
+$("port").onchange = () => { einstellungen.port = $("port").value; merken(); };
+$("autostart").onchange = async () => {
+  try { await api("/api/autostart", {aktiv: $("autostart").checked}); }
+  catch (e) { melden(e.message, true); }
+};
+$("beenden").onclick = async () => {
+  if (geaendert && !confirm("Es gibt ungespeicherte Änderungen. Trotzdem beenden?")) return;
+  try { await api("/api/beenden", {}); beendet = true; document.body.textContent = "Programm beendet. Du kannst dieses Fenster schließen."; document.body.style.padding = "30px"; }
+  catch (e) { melden(e.message, true); }
+};
+addEventListener("beforeunload", e => { if (geaendert && !beendet) e.preventDefault(); });
+
+async function aktualisieren() {
+  if (beendet) return;
+  try {
+    const z = await api("/api/zustand");
+    if (!einstellungen) { einstellungen = z.einstellungen; deckZeichnen(); editorFuellen(); }
+    $("status").textContent = z.geraet.verbunden ? `Deck verbunden (${z.geraet.port})` : "Deck nicht verbunden";
+    $("status").className = z.geraet.verbunden ? "ok" : "";
+    $("status").title = z.geraet.fehler;
+    if (document.activeElement !== $("port")) {
+      const liste = {"": "Automatisch suchen"};
+      for (const p of z.ports) liste[p.name] = `${p.name} ${p.info}`;
+      if (einstellungen.port && !liste[einstellungen.port]) liste[einstellungen.port] = einstellungen.port;
+      optionen($("port"), liste); $("port").value = einstellungen.port;
+    }
+    $("autostart").disabled = !z.autostart.moeglich;
+    $("autostart").checked = z.autostart.aktiv;
+    if (z.meldung.zeit > letzteMeldung) { letzteMeldung = z.meldung.zeit; melden(z.meldung.text); }
+  } catch (e) {
+    $("status").textContent = "Programm läuft nicht"; $("status").className = "";
+  }
+  setTimeout(aktualisieren, 1500);
+}
+optionen($("symbol"), SYMBOLNAMEN); optionen($("aktion"), AKTIONEN); optionen($("medien"), MEDIEN);
+aktualisieren();
+</script>
+</body>
+</html>
