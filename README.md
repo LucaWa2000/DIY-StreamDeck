@@ -69,7 +69,7 @@ Du tippst eine Kachel an, das Display meldet es an das Programm, und das Program
 <a href="../../releases/latest"><b>DIY-StreamDeck.exe unter „Releases“ herunterladen &nbsp;→</b></a>
 </p>
 
-Die Datei erscheint dort, sobald die erste Version veröffentlicht wurde (siehe [Für Entwickler](#für-entwickler)).
+Die aktuelle Version ist 1.0.0. Wie eine neue Version entsteht, steht unter [Für Entwickler](#für-entwickler).
 
 > [!WARNING]
 > Die EXE ist nicht digital signiert. Windows kann deshalb „Der Computer wurde durch Windows geschützt“ anzeigen, und manche Virenscanner schlagen bei solchen selbst gebauten Python-Programmen falsch an. Starte nur eine EXE aus einer Quelle, der du vertraust. Über **Weitere Informationen → Trotzdem ausführen** lässt sie sich dann öffnen.
@@ -202,9 +202,9 @@ GitHub testet dabei den Code, baut die EXE unter Windows und startet sie kurz zu
 
 Stand: Version 1.0.0.
 
-**Hier getestet:** automatische Tests der Programmlogik, Zusammenspiel von Programm, Oberfläche (Chromium) und Firmware in einem Simulator, 3D-Modelle rechnerisch.
+**Hier getestet:** automatische Tests der Programmlogik (auch unter Windows auf GitHub), Zusammenspiel von Programm, Oberfläche (Chromium) und Firmware in einem Simulator, 3D-Modelle rechnerisch, EXE-Bau auf GitHub mit Selbsttest der fertigen EXE (Lauf vom 13.12.2026).
 
-**Noch nicht getestet:** Übersetzen der Firmware für den ESP32, echte Hardware, die Windows-Funktionen (Tasten, Mikrofon, Dateidialog, Autostart), der EXE-Bau auf GitHub und die Passform eines Drucks.
+**Noch nicht getestet:** Übersetzen der Firmware für den ESP32, echte Hardware, die Windows-Funktionen (Tasten, Mikrofon, Dateidialog, Autostart) und die Passform eines Drucks.
 
 ---
 
